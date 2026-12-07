@@ -16,6 +16,7 @@ import re
 import sys
 import time
 import datetime as dt
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -89,6 +90,18 @@ def r2(x):
 
 
 # ---------------------------------------------------------------- data fetch
+MARKET_TZ = ZoneInfo("America/New_York")
+CLOSE_READY = dt.time(16, 20)  # stocks close 4:00 PM ET, VIX 4:15 PM, plus a small margin
+
+
+def drop_unfinished(df, now=None):
+    """Remove today's row until the session is over, so a midday price is never saved as a close.
+    Scheduled runs can start hours late, including during the next day's trading."""
+    now = now or dt.datetime.now(MARKET_TZ)
+    cutoff = now.date() if now.time() < CLOSE_READY else now.date() + dt.timedelta(days=1)
+    return df[[d.date() < cutoff for d in df.index]]
+
+
 def fetch_prices(tickers, period="2y", chunk=80):
     """Return {ticker: DataFrame[High, Low, Close]} using yfinance (keyless)."""
     import yfinance as yf
@@ -110,7 +123,7 @@ def fetch_prices(tickers, period="2y", chunk=80):
         for t in part:
             try:
                 cols = ["High", "Low", "Close"] + (["Volume"] if "Volume" in df[t].columns else [])
-                sub = df[t][cols].dropna(subset=["High", "Low", "Close"])
+                sub = drop_unfinished(df[t][cols].dropna(subset=["High", "Low", "Close"]))
                 if len(sub) > 30:
                     out[t] = sub
             except Exception:
@@ -126,7 +139,7 @@ def fetch_prices(tickers, period="2y", chunk=80):
                 if isinstance(d.columns, pd.MultiIndex):
                     d.columns = d.columns.get_level_values(0)
                 cols = ["High", "Low", "Close"] + (["Volume"] if "Volume" in d.columns else [])
-                sub = d[cols].dropna(subset=["High", "Low", "Close"])
+                sub = drop_unfinished(d[cols].dropna(subset=["High", "Low", "Close"]))
                 if len(sub) > 30:
                     out[t] = sub
             except Exception:
@@ -143,6 +156,7 @@ def fallback_etf(sym):
         df = df.rename(columns=str.title).set_index("Date")
         df.index = pd.to_datetime(df.index)
         df = df[[c for c in ("High", "Low", "Close", "Volume") if c in df.columns]].dropna(subset=["High", "Low", "Close"]).tail(600)
+        df = drop_unfinished(df)
         if len(df) > 100:
             print(f"  {sym}: using Stooq fallback")
             return df
@@ -159,6 +173,7 @@ def fallback_etf(sym):
             df["Date"] = pd.to_datetime(df["Date"])
             df = df.set_index("Date").sort_index()
             df = df[[c for c in ("High", "Low", "Close", "Volume") if c in df.columns]].dropna(subset=["High", "Low", "Close"]).tail(600)
+            df = drop_unfinished(df)
             if len(df) > 100:
                 print(f"  {sym}: using FMP fallback")
                 return df
