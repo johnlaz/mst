@@ -406,7 +406,7 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
     </details>
   </div>
 
-  <footer>Screening aid only, not investment advice. Data is end-of-day, built after the close, and nothing here is live. <span id="verStamp" style="opacity:.6;white-space:nowrap">v1.1.3</span><br>© 2026 LAZLAB Creations. All Rights Reserved. · <a href="mailto:lazlab.io@gmail.com" style="color:inherit">lazlab.io@gmail.com</a></footer>
+  <footer>Screening aid only, not investment advice. Data is end-of-day, built after the close, and nothing here is live. <span id="verStamp" style="opacity:.6;white-space:nowrap">v1.2.0</span><br>© 2026 LAZLAB Creations. All Rights Reserved. · <a href="mailto:lazlab.io@gmail.com" style="color:inherit">lazlab.io@gmail.com</a></footer>
 </main>
 
 <div id="veil" onclick="closeDrawer()"></div>
@@ -522,13 +522,31 @@ function normDate(s){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 function ageDays(iso){ if(!iso) return null; const [a,b,c]=iso.split('-').map(Number); const [x,y,z]=todayISO().split('-').map(Number); return Math.round((Date.UTC(x,y-1,z)-Date.UTC(a,b-1,c))/864e5); }
-// Trading sessions that have closed since the data date (weekends skipped; today counts only after 5 pm).
-function missedSessions(iso){
-  if(!iso) return null; const [a,b,c]=iso.split('-').map(Number); const now=new Date();
-  let d=new Date(a,b-1,c+1), n=0;
-  const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  while(d<=t0){ const wd=d.getDay(); if(wd!==0&&wd!==6&&(d<t0||now.getHours()>=17)) n++; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1); }
-  return n;
+// Scheduled full-day NYSE closures. Keep in step with nyse_holidays() in scripts/update_data.py.
+function nyseHolidays(y){
+  const D = (m,d) => new Date(Date.UTC(y,m-1,d)), iso = x => x.toISOString().slice(0,10);
+  const plus = (x,n) => new Date(x.getTime() + n*864e5);
+  const nth = (m,wd,n) => D(m, 1 + (wd - D(m,1).getUTCDay() + 7) % 7 + 7*(n-1));
+  const obs = x => plus(x, x.getUTCDay()===6 ? -1 : x.getUTCDay()===0 ? 1 : 0);
+  const a=y%19, b=Math.floor(y/100), c=y%100, g=Math.floor((8*b+13)/25), h=(19*a+b-Math.floor(b/4)-g+15)%30,
+    l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7, m=Math.floor((a+11*h+19*l)/433), mo=Math.floor((h+l-7*m+90)/25);
+  const easter = D(mo, (h+l-7*m+33*mo+19)%32), may31 = D(5,31);
+  const out = [nth(1,1,3), nth(2,1,3), plus(easter,-2), plus(may31, -((may31.getUTCDay()+6)%7)), nth(9,1,1), nth(11,4,4),
+    obs(D(6,19)), obs(D(7,4)), obs(D(12,25))];
+  if (D(1,1).getUTCDay() !== 6) out.push(obs(D(1,1)));
+  return new Set(out.map(iso));
+}
+// Trading sessions that have closed since the data date, by New York time (today counts from 4:30 pm ET).
+function missedSessions(iso, now = new Date()){
+  if(!iso) return null;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]));
+  const today = `${p.year}-${p.month}-${p.day}`, closed = +p.hour*60 + +p.minute >= 990;
+  const [a,b,c]=iso.split('-').map(Number); let n=0;
+  for (let t = Date.UTC(a,b-1,c+1); ; t += 864e5){
+    const d = new Date(t), s = d.toISOString().slice(0,10), wd = d.getUTCDay();
+    if (s > today) return n;
+    if (wd!==0 && wd!==6 && !nyseHolidays(d.getUTCFullYear()).has(s) && (s<today || closed)) n++;
+  }
 }
 function fmtDate(iso){ if(!iso) return '—'; const [a,b,c]=iso.split('-').map(Number); return new Date(a,b-1,c).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
 
@@ -1115,7 +1133,7 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz=setTimeou
 
 /* ================= auto data ================= */
 async function loadAuto(){
-  for (const u of ['data/market.json', '../data/market.json']){
+  for (const u of ['../data/market.json', 'data/market.json']){
     try {
       const r = await fetch(u + '?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) continue;
       const j = await r.json(); if (j && j.indices && Object.keys(j.indices).length){ AUTO = j; return true; }
@@ -1123,7 +1141,25 @@ async function loadAuto(){
   }
   AUTO = null; return false;
 }
-async function refreshAuto(){ const ok = await loadAuto(); logChanges(); renderAll(); closeDrawer(); toast(ok ? 'Data reloaded.' : 'No auto data found.'); }
+async function reloadAuto(){
+  const before = AUTO && AUTO.generated;
+  if (!await loadAuto()) return 'none';
+  if (AUTO.generated === before) return 'same';
+  STK = null; STK_P = null;   // stock charts must come from the same build
+  return 'new';
+}
+async function refreshAuto(){
+  const res = await reloadAuto(); logChanges(); renderAll(); closeDrawer();
+  const d = res === 'none' ? null : IX().date;
+  toast(res === 'none' ? 'No auto data found.' : res === 'new' ? `New data loaded, through ${fmtDate(d)}.`
+    : missedSessions(d) > 0 ? `Nothing newer yet. The scheduled update has not published past ${fmtDate(d)}.` : 'Already up to date.');
+}
+// An installed app resumes without reloading the page, so look for new data when it comes back into view.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !AUTO) return;
+  if (await reloadAuto() === 'new') logChanges();
+  renderAll();
+});
 function mainAction(){ AUTO ? refreshAuto() : openDrawer(); }
 
 /* ================= drawer / manual entry ================= */
@@ -1315,7 +1351,7 @@ function loadStocks(){
   if (STK) return Promise.resolve(STK);
   if (STK_P) return STK_P;
   STK_P = (async () => {
-    for (const u of ['data/stocks.json', '../data/stocks.json']){
+    for (const u of ['../data/stocks.json', 'data/stocks.json']){
       try { const r = await fetch(u + '?t=' + Date.now(), {cache:'no-store'}); if (r.ok){ const j = await r.json(); if (j && j.px){ STK = j; return j; } } } catch(e){}
     }
     return null;
@@ -1368,7 +1404,7 @@ function stkRender(){
   const chg = (a, b) => (a != null && b) ? (a/b - 1)*100 : null;
   const hi6 = c ? Math.max(...c.slice(-126).filter(v => v != null)) : null;
   const items = [
-    ['Last close', price == null ? '—' : '$' + price.toFixed(2), chg(price, at(1)) != null ? `<span class="${chg(price,at(1))>=0?'c-os':'c-ob'}" style="font-size:11px;font-weight:600"> ${sg(chg(price,at(1)),1)} today</span>` : ''],
+    ['Last close', price == null ? '—' : '$' + price.toFixed(2), chg(price, at(1)) != null ? `<span class="${chg(price,at(1))>=0?'c-os':'c-ob'}" style="font-size:11px;font-weight:600"> ${sg(chg(price,at(1)),1)} last day</span>` : ''],
     ['Momentum', nn(w.uo, v => fx(v,0)), ''],
     ['RSI', nn(w.rsi, v => fx(v,0)), ''],
     ['Past 3 months', nn(chg(price, at(63)), v => sg(v,1)), ''],

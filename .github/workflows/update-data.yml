@@ -2,11 +2,13 @@ name: Update market data
 
 on:
   schedule:
-    # Three attempts per weekday evening. GitHub sometimes delays or skips a scheduled run,
-    # so the later ones act as backups. If nothing changed, a run commits nothing.
-    - cron: "30 22 * * 1-5"   # 5:30 PM EST / 6:30 PM EDT, after the US close
-    - cron: "30 23 * * 1-5"   # backup, one hour later
-    - cron: "15 1 * * 2-6"    # backup, evening catch-up (still the same trading day in the US)
+    # GitHub often starts scheduled runs hours late, so there are several attempts, set away from the busy
+    # top of the hour. A run with nothing new commits nothing.
+    - cron: "23 21 * * 1-5"   # 4:23 PM EST / 5:23 PM EDT, just after the US close
+    - cron: "7 22 * * 1-5"
+    - cron: "41 23 * * 1-5"
+    - cron: "17 2 * * 2-6"    # evening catch-up (still the same trading day in the US)
+    - cron: "47 11 * * 2-6"   # next-morning catch-up, before the open
   workflow_dispatch: {}
 
 permissions:
@@ -32,6 +34,7 @@ jobs:
       - run: pip install -r scripts/requirements.txt
 
       - name: Build data/market.json
+        id: build
         run: python scripts/update_data.py
         env:
           # Optional. Only used if Yahoo and Stooq both fail for the three index ETFs.
@@ -51,3 +54,8 @@ jobs:
             git pull --rebase origin main
             git push
           fi
+
+      # Runs after the commit, so whatever did arrive is still published.
+      - name: Fail if the data is behind
+        if: steps.build.outputs.stale == 'true'
+        run: exit 1

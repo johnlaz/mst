@@ -37,6 +37,10 @@ INDICES = {
 }
 HISTORY_DAYS = 260
 UA = {"User-Agent": "Mozilla/5.0 (compatible; ndx-terminal-bot; +https://github.com)"}
+# api.nasdaq.com tends to leave requests from non-browser clients hanging until they time out.
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/126.0 Safari/537.36",
+           "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9"}
 
 
 # ---------------------------------------------------------------- indicators
@@ -92,6 +96,45 @@ def r2(x):
 # ---------------------------------------------------------------- data fetch
 MARKET_TZ = ZoneInfo("America/New_York")
 CLOSE_READY = dt.time(16, 20)  # stocks close 4:00 PM ET, VIX 4:15 PM, plus a small margin
+
+
+def _easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 19 * l) // 433
+    month = (h + l - 7 * m + 90) // 25
+    return dt.date(y, month, (h + l - 7 * m + 33 * month + 19) % 32)
+
+
+def nyse_holidays(y):
+    """Scheduled full-day NYSE closures. Keep in step with nyseHolidays() in app/index.html."""
+    def nth(month, weekday, n):
+        first = dt.date(y, month, 1)
+        return first + dt.timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+
+    def observed(d):
+        return d + dt.timedelta(days={5: -1, 6: 1}.get(d.weekday(), 0))
+
+    may31 = dt.date(y, 5, 31)
+    days = {nth(1, 0, 3), nth(2, 0, 3), _easter(y) - dt.timedelta(days=2),
+            may31 - dt.timedelta(days=may31.weekday()), nth(9, 0, 1), nth(11, 3, 4),
+            observed(dt.date(y, 6, 19)), observed(dt.date(y, 7, 4)), observed(dt.date(y, 12, 25))}
+    if dt.date(y, 1, 1).weekday() != 5:  # a Saturday New Year's Day is not made up
+        days.add(observed(dt.date(y, 1, 1)))
+    return days
+
+
+def expected_session(now=None):
+    """Date (YYYY-MM-DD) of the newest close that should be available right now."""
+    now = now or dt.datetime.now(MARKET_TZ)
+    d = now.date() if now.time() >= CLOSE_READY else now.date() - dt.timedelta(days=1)
+    while d.weekday() >= 5 or d in nyse_holidays(d.year):
+        d -= dt.timedelta(days=1)
+    return d.isoformat()
 
 
 def drop_unfinished(df, now=None):
@@ -275,11 +318,15 @@ def clean_ticker(v):
 
 def wiki_constituents(cfg):
     """[(ticker, name, sector)] from the index's Wikipedia page. Lenient about table shape."""
-    html = requests.get(cfg["wiki"], headers=UA, timeout=30).text
-    for t in pd.read_html(io.StringIO(html)):
+    r = requests.get(cfg["wiki"], headers=UA, timeout=30)
+    r.raise_for_status()
+    seen_tables = []
+    for t in pd.read_html(io.StringIO(r.text)):
         t.columns = [" ".join(map(str, c)).strip() if isinstance(c, tuple) else str(c).strip() for c in t.columns]
         tcol = next((c for c in t.columns if any(k in c.lower() for k in ("ticker", "symbol"))), None)
         if tcol is None:
+            if len(t) >= 20:
+                seen_tables.append(f"{len(t)} rows {list(t.columns)[:5]}")
             continue
         ncol = next((c for c in t.columns if any(k in c.lower() for k in ("company", "security", "name"))), None)
         scol = next((c for c in t.columns if "sector" in c.lower()), None) or \
@@ -292,13 +339,13 @@ def wiki_constituents(cfg):
                 rows.append((tk, str(r[ncol]).strip() if ncol else "", str(r[scol]).strip() if scol else "Other"))
         if cfg["min_rows"] <= len(rows) <= cfg["max_rows"]:
             return rows
-    raise ValueError("no suitable constituents table found")
+        seen_tables.append(f"{len(rows)} tickers in '{tcol}'")
+    raise ValueError("no suitable constituents table found; saw: " + ("; ".join(seen_tables)[:600] or "nothing"))
 
 
 def nasdaq_api_ndx():
     """Nasdaq's own Nasdaq-100 list (unofficial endpoint). [(ticker, name, sector)]"""
-    r = requests.get("https://api.nasdaq.com/api/quote/list-type/nasdaq100",
-                     headers={**UA, "Accept": "application/json"}, timeout=30)
+    r = requests.get("https://api.nasdaq.com/api/quote/list-type/nasdaq100", headers=BROWSER, timeout=30)
     j = r.json()["data"]
     rows = (j.get("data") or j).get("rows", [])
     out = [(clean_ticker(x["symbol"]), x.get("companyName", ""), "Other") for x in rows if clean_ticker(x.get("symbol", ""))]
@@ -307,16 +354,30 @@ def nasdaq_api_ndx():
     return out
 
 
-# Last-resort lists (only used if every live source fails). May be slightly out of date; any ticker that no
-# longer trades is simply skipped.
+# Built-in lists, used only if every live source fails. Current as of December 2026; update when an index changes.
 FALLBACK = {
-    "DIA": "AAPL AMGN AMZN AXP BA CAT CRM CSCO CVX DIS GS HD HON IBM JNJ JPM KO MCD MMM MRK MSFT NKE NVDA PG SHW TRV UNH V VZ WMT",
-    "QQQM": ("AAPL ABNB ADBE ADI ADP ADSK AEP AMAT AMD AMGN AMZN APP ARM ASML AVGO AXON AZN BIIB BKNG BKR CCEP CDNS CEG CHTR "
-             "CMCSA COST CPRT CRWD CSCO CSGP CSX CTAS CTSH DASH DDOG DXCM EA EXC FANG FAST FTNT GEHC GFS GILD GOOG GOOGL HON "
-             "IDXX INTC INTU ISRG KDP KHC KLAC LIN LRCX LULU MAR MCHP MDLZ MELI META MNST MRVL MSFT MSTR MU NFLX NVDA NXPI "
-             "ODFL ON ORLY PANW PAYX PCAR PDD PEP PLTR PYPL QCOM REGN ROP ROST SBUX SNPS TEAM TMUS TRI TSLA TTD TTWO TXN "
-             "VRSK VRTX WBD WDAY XEL ZS"),
+    "DIA": "AAPL AMGN AMZN AXP BA CAT CRM CSCO CVX DIS GOOGL GS HD HON IBM JNJ JPM KO MCD MMM MRK MSFT NKE NVDA PG SHW "
+           "TRV UNH V WMT",
+    "QQQM": ("AAPL ABNB ADBE ADI ADP ADSK AEP ALAB ALNY AMAT AMD AMGN AMZN APP ARM ASML AVGO AXON BKNG BKR CCEP CDNS CEG "
+             "CMCSA COST CPRT CRWD CRWV CSCO CSX CTAS DASH DDOG DXCM EA EXC FANG FAST FER FTNT GEHC GILD GOOG GOOGL HON "
+             "IDXX INTC INTU ISRG KDP KHC KLAC LIN LITE LRCX MAR MCHP MDLZ MELI META MNST MPWR MRVL MSFT MSTR MU NBIS "
+             "NFLX NVDA NXPI ODFL ORLY PANW PAYX PCAR PDD PEP PLTR PYPL QCOM REGN RKLB ROP ROST SBUX SHOP SNDK SNPS STX "
+             "TER TMUS TRI TSLA TTWO TXN VRTX WBD WDAY WDC WMT XEL"),
 }
+# Announced changes to the built-in lists, applied from their effective date: (date, index, added, removed).
+FALLBACK_CHANGES = [
+    ("2026-12-21", "QQQM", "ANT GM HLT KMB MDLN", "ALNY CRWV DXCM MCHP ODFL"),
+]
+
+
+def builtin_list(sym, today=None):
+    today = today or dt.datetime.now(MARKET_TZ).date().isoformat()
+    names = FALLBACK.get(sym, "").split()
+    for when, s, add, drop in FALLBACK_CHANGES:
+        if s == sym and today >= when:
+            names = [t for t in names if t not in drop.split()] + add.split()
+    return [(t, "", "Other") for t in names]
+
 
 # Built-in sector labels, used only when the live list has none (so sector views still work offline).
 _SEC = {"IT": "Information Technology", "HC": "Health Care", "CD": "Consumer Discretionary", "CS": "Consumer Staples",
@@ -324,12 +385,12 @@ _SEC = {"IT": "Information Technology", "HC": "Health Care", "CD": "Consumer Dis
         "CM": "Communication Services", "RE": "Real Estate"}
 _SECMAP = {}
 for _code, _tk in {
-    "IT": "AAPL ADBE ADI ADSK AMAT AMD APP ARM ASML AVGO CDNS CRM CRWD CSCO CTSH DDOG FTNT GFS IBM INTC INTU KLAC LRCX MCHP MRVL MSFT MSTR MU NVDA NXPI ON PANW PLTR QCOM ROP SNPS TEAM TXN WDAY ZS",
-    "HC": "AMGN AZN BIIB DXCM GEHC GILD IDXX ISRG JNJ MRK REGN UNH VRTX",
-    "CD": "ABNB AMZN BKNG DASH HD LULU MAR MCD MELI NKE ORLY PDD ROST SBUX TSLA",
-    "CS": "CCEP COST KDP KHC KO MDLZ MNST PEP PG WMT",
+    "IT": "ALAB ANT CRWV LITE MPWR NBIS SHOP SNDK STX TER WDC AAPL ADBE ADI ADSK AMAT AMD APP ARM ASML AVGO CDNS CRM CRWD CSCO CTSH DDOG FTNT GFS IBM INTC INTU KLAC LRCX MCHP MRVL MSFT MSTR MU NVDA NXPI ON PANW PLTR QCOM ROP SNPS TEAM TXN WDAY ZS",
+    "HC": "ALNY MDLN AMGN AZN BIIB DXCM GEHC GILD IDXX ISRG JNJ MRK REGN UNH VRTX",
+    "CD": "GM HLT ABNB AMZN BKNG DASH HD LULU MAR MCD MELI NKE ORLY PDD ROST SBUX TSLA",
+    "CS": "KMB CCEP COST KDP KHC KO MDLZ MNST PEP PG WMT",
     "FN": "AXP GS JPM PYPL TRV V",
-    "IN": "ADP AXON BA CAT CPRT CSX CTAS FAST HON MMM ODFL PAYX PCAR TRI VRSK",
+    "IN": "FER RKLB ADP AXON BA CAT CPRT CSX CTAS FAST HON MMM ODFL PAYX PCAR TRI VRSK",
     "EN": "BKR CVX FANG", "MT": "LIN SHW", "UT": "AEP CEG EXC XEL", "RE": "CSGP",
     "CM": "CHTR CMCSA DIS EA GOOG GOOGL META NFLX TMUS TTD TTWO VZ WBD",
 }.items():
@@ -348,31 +409,34 @@ def fill_sectors(rows):
 
 
 def get_constituents(sym, cfg, prev):
-    return fill_sectors(_get_constituents(sym, cfg, prev))
+    """(rows, list to remember or None). Order: Wikipedia, Nasdaq's API (Nasdaq-100), the last list a live
+    source returned (up to 45 days old), then the built-in list.
 
-
-def _get_constituents(sym, cfg, prev):
-    """Try Wikipedia, then (Nasdaq-100 only) Nasdaq's API, then the previous run, then the built-in list."""
+    The previous run's stock table is deliberately not reused: it only holds tickers whose prices downloaded,
+    so reusing it loses a member for good after one failed download."""
     attempts = [("Wikipedia", lambda: wiki_constituents(cfg))]
     if sym == "QQQM":
         attempts.append(("Nasdaq API", nasdaq_api_ndx))
+    today = dt.datetime.now(MARKET_TZ).date()
     for label, fn in attempts:
         try:
-            rows = fn()
+            rows = fill_sectors(fn())
             print(f"{sym}: {len(rows)} constituents from {label}")
-            return rows
+            return rows, dict(asof=today.isoformat(), source=label, rows=[list(r) for r in rows])
         except Exception as e:  # noqa
             print(f"{sym}: {label} failed ({e})", file=sys.stderr)
-    old = prev.get("indices", {}).get(sym, {}).get("watch", [])
-    if old:
-        print(f"{sym}: reusing {len(old)} tickers from the previous run", file=sys.stderr)
-        return [(w["ticker"], w.get("name", ""), w.get("sector", "Other")) for w in old]
-    if sym in FALLBACK:
-        rows = [(t, "", "Other") for t in FALLBACK[sym].split()]
-        print(f"{sym}: using built-in fallback list ({len(rows)} tickers)", file=sys.stderr)
-        return rows
-    print(f"{sym}: no constituent list available; stock screener and breadth will be empty", file=sys.stderr)
-    return []
+    saved = prev.get("lists", {}).get(sym)
+    if saved and (today - dt.date.fromisoformat(saved["asof"])).days <= 45:
+        print(f"::warning::{sym}: live member list unavailable, using the one from {saved['asof']}")
+        return [tuple(r) for r in saved["rows"]], saved
+    rows = fill_sectors(builtin_list(sym))
+    if not rows:  # S&P 500 has no built-in list; last run's table is better than an empty screener
+        rows = [(w["ticker"], w.get("name", ""), w.get("sector", "Other"))
+                for w in prev.get("indices", {}).get(sym, {}).get("watch", [])]
+        print(f"::warning::{sym}: live member list unavailable, reusing {len(rows)} tickers from the previous run")
+        return rows, None
+    print(f"::warning::{sym}: live member list unavailable, using the built-in list ({len(rows)} tickers)")
+    return rows, None
 
 
 # ---------------------------------------------------------------- builders
@@ -509,6 +573,17 @@ def write_stock_history(cons, prices, generated):
     print(f"Wrote {STOCKS_OUT} ({os.path.getsize(STOCKS_OUT) / 1024:.0f} KB, {len(px)} stocks)")
 
 
+def report_staleness(date):
+    """Tell the workflow when the data is behind, so the run fails (and GitHub emails) instead of looking fine."""
+    want = expected_session()
+    stale = date < want
+    if stale:
+        print(f"::error::Data only reaches {date}; the close for {want} should be available.")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"stale={'true' if stale else 'false'}\n")
+
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -517,28 +592,38 @@ def main():
         except Exception:
             prev = {}
 
-    cons = {sym: get_constituents(sym, cfg, prev) for sym, cfg in INDICES.items()}
+    cons, lists = {}, {}
+    for sym, cfg in INDICES.items():
+        cons[sym], saved = get_constituents(sym, cfg, prev)
+        if saved:
+            lists[sym] = saved
 
     etfs = set(INDICES) | {c["eq"] for c in INDICES.values() if c["eq"]}
     everything = sorted(etfs | {t for lst in cons.values() for t, _, _ in lst} | {"^VIX"})
     print(f"Downloading {len(everything)} tickers…")
     prices = fetch_prices(everything)
 
-    # If Yahoo handed back older data than we already have, wait and try once more.
-    old_newest0 = max((v["index"]["date"] for v in prev.get("indices", {}).values()), default="")
+    # Yahoo sometimes lags: the newest daily bar is missing for hours. Wait and try again if so.
+    old_newest = max((v["index"]["date"] for v in prev.get("indices", {}).values()), default="")
+
     def newest_close(pr):
-        return max((pr[k].index[-1].strftime("%Y-%m-%d") for k in INDICES if k in pr), default="")
-    if old_newest0 and newest_close(prices) < old_newest0:
-        print("Yahoo returned older data than we already have; waiting 90s and retrying once.", file=sys.stderr)
-        time.sleep(90)
-        retry = fetch_prices(everything)
-        if newest_close(retry) >= newest_close(prices):
-            prices = retry
+        return min((pr[k].index[-1].strftime("%Y-%m-%d") for k in INDICES if k in pr), default="")
+
+    want = max(expected_session(), old_newest)
+    for attempt in range(2):
+        if newest_close(prices) >= want:
+            break
+        print(f"Newest close is {newest_close(prices) or 'none'}, expected {want}; waiting 2 minutes.", file=sys.stderr)
+        time.sleep(120)
+        for t, df in fetch_prices(everything).items():
+            if t not in prices or df.index[-1] >= prices[t].index[-1]:
+                prices[t] = df
 
     for sym in etfs:
-        if sym not in prices:
+        have = prices[sym].index[-1].strftime("%Y-%m-%d") if sym in prices else ""
+        if have < want:
             fb = fallback_etf(sym)
-            if fb is not None:
+            if fb is not None and fb.index[-1].strftime("%Y-%m-%d") > have:
                 prices[sym] = fb
 
     result = {}
@@ -572,7 +657,8 @@ def main():
         sys.exit(1)
 
     newest = max(v["index"]["date"] for v in fresh)
-    old_newest = max((v["index"]["date"] for v in prev.get("indices", {}).values()), default="")
+    oldest = min(v["index"]["date"] for v in result.values())
+    report_staleness(oldest)
     if newest < old_newest:
         print("New data is older than existing data; leaving market.json untouched (a later attempt will update it).", file=sys.stderr)
         if not os.path.exists(STOCKS_OUT):
@@ -594,7 +680,13 @@ def main():
         print(f"signal stats skipped ({e})", file=sys.stderr)
 
     payload = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   source="yfinance (Yahoo Finance) + Wikipedia constituents", indices=result, stats=stats)
+                   source="yfinance (Yahoo Finance) + Wikipedia constituents", indices=result, stats=stats,
+                   lists=lists)
+    # Compare as JSON so a run with nothing new leaves the files (and the commit history) alone.
+    body = lambda d: json.dumps({k: v for k, v in d.items() if k != "generated"}, sort_keys=True)
+    if os.path.exists(STOCKS_OUT) and body(json.loads(json.dumps(payload))) == body(prev):
+        print("Nothing changed since the last run.")
+        return
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
         json.dump(payload, f, separators=(",", ":"))

@@ -51,7 +51,7 @@ Install the app from its page: **Add to Home Screen** on iPhone, or the install 
 │   ├── update_data.py
 │   └── requirements.txt
 └── .github/workflows/
-    └── update-data.yml     weekday evenings after the US close (3 attempts: 22:30, 23:30, 01:15 UTC)
+    └── update-data.yml     weekday evenings after the US close (5 attempts, from just after the close to the next morning)
 ```
 
 `data/` stays at the repo root. The app loads `data/market.json` and falls back to `../data/market.json`, which is where the Action writes it. `stocks.json` (about 0.5 MB) is fetched only when you open a stock chart.
@@ -61,7 +61,7 @@ Install the app from its page: **Add to Home Screen** on iPhone, or the install 
 | Data | Source | Notes |
 |---|---|---|
 | Prices and volume | Yahoo Finance via `yfinance` | Keyless. End-of-day, rebuilt after each US close. |
-| Index constituents | Wikipedia, then Nasdaq's public list | If both fail, the previous list is reused. |
+| Index constituents | Wikipedia, then Nasdaq's public list | If both fail: the last live list (45 days), then a built-in list in the script. |
 | Backup for the three ETFs | Stooq, then Financial Modeling Prep (optional key) | Used only if Yahoo fails. |
 
 Yahoo and Wikipedia are unofficial sources and can change without notice. Nasdaq-100 top-10 weight is approximate (market-cap share); S&P 500 weights are not computed.
@@ -89,13 +89,21 @@ The sensitivity thresholds live in `PRESETS` near the top of the script in `app/
 
 ## If something looks wrong
 
-- Header says data is missing trading days: the Action failed or Yahoo blocked it. Weekends are not counted. Check the Actions log and re-run.
+- Header says data is missing trading days: the Action has not run yet (GitHub can start it hours late), or Yahoo is behind. Weekends and market holidays are not counted. **Reload** only re-reads the saved file; to fetch now, run the Action by hand. A run that ends with old data is marked failed.
+- A run warns that it is using the built-in member list: update `FALLBACK` in `scripts/update_data.py` when an index changes.
 - Site not updating after a successful run: confirm Pages is deploying from the branch the Action commits to.
 - App looks stale after a release: reload once; the new service worker takes over on the next load.
 - A stock chart says history appears after the next update: run the workflow once so `data/stocks.json` exists.
 - Without `data/market.json` the app falls back to manual entry (Update data menu).
 
 ## Changelog
+
+**v1.2.0**
+- Built-in Dow and Nasdaq-100 member lists brought up to date (the Dow one still had Verizon instead of Alphabet), including the Nasdaq-100 changes effective Dec 21, 2026.
+- A member whose download fails no longer drops out of the list for good.
+- A run that ends with old data now fails visibly; more scheduled attempts.
+- Data age knows market holidays and uses New York time.
+- Reload says whether anything new arrived, the app checks for new data when reopened, and stock charts reload with it.
 
 **v1.1.3**
 - Data age now counts missed trading days, so weekends show "latest close" instead of "3 days old".
