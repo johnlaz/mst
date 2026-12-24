@@ -55,7 +55,7 @@ h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
 .strip{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:14px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin-top:14px}
 .g2{grid-template-columns:7fr 5fr;margin-top:14px;align-items:stretch}
-@media(min-width:961px){.g2>section.card:first-child{display:flex;flex-direction:column}.g2>section.card:first-child .chartbox{flex:1;height:auto;min-height:260px}}
+@media(min-width:961px){.g2>section.card:first-child{display:flex;flex-direction:column}.g2>section.card:first-child .chartbox{flex:1;height:auto;min-height:360px}}
 .col{display:grid;gap:14px;align-content:start;min-width:0}
 .ir{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:12px;align-items:start}
 .ir:last-child{border-bottom:0;padding-bottom:0}
@@ -108,7 +108,12 @@ details.scr[open]>summary .tag{display:none}
 details.help{margin-top:12px;font-size:12px;color:var(--mut)}
 details.help summary{cursor:pointer;color:var(--acc);font-weight:600}
 details.help ul{margin:8px 0 0;padding-left:18px;line-height:1.55}
-.chartbox{position:relative;height:260px}
+.chartbox{position:relative;height:360px}
+.chartbox canvas,.stk-c canvas{touch-action:pan-y}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11px;color:var(--mut)}
+.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.leg b{font-size:10px;line-height:1}
 .chartbox canvas{width:100%;height:100%;display:block}
 #tip{position:absolute;pointer-events:none;background:#0a0f19ee;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:11px;display:none;white-space:nowrap}
 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;padding:20px}
@@ -174,7 +179,7 @@ body.noscroll{overflow:hidden}
 .stk-n .l{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
 .stk-n .v{font-size:15px;font-weight:700;margin-top:2px}
 .stk-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.stk-c{position:relative;height:260px;border:1px solid var(--line);border-radius:10px;background:#0a0f19}
+.stk-c{position:relative;height:340px;border:1px solid var(--line);border-radius:10px;background:#0a0f19}
 .stk-c canvas{position:absolute;inset:0;width:100%;height:100%}
 .stk-c .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;font-size:12px;color:var(--mut)}
 #stkTip{position:absolute;top:8px;display:none;pointer-events:none;background:#0d1320;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.5;z-index:2}
@@ -185,7 +190,7 @@ body.noscroll{overflow:hidden}
   .stk{align-items:flex-end;padding:0}
   .stk-card{max-width:none;border-radius:16px 16px 0 0;max-height:92vh;padding:14px 14px 18px}
   .stk-k{grid-template-columns:repeat(2,1fr)}
-  .stk-c{height:230px}
+  .stk-c{height:300px}
 }
 .msg{font-size:11px;margin-top:6px;color:var(--mut)}
 .fmpstat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -228,7 +233,7 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
   .tabs button{flex:1;padding:6px 4px}
   #presetTabs button{padding:6px 4px}
   #presetDesc{max-width:none !important}
-  .chartbox{height:220px}
+  .chartbox{height:320px}
   #q{width:100% !important}
   .hd{flex-direction:column}
   .xr{gap:6px}
@@ -311,7 +316,7 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
         <div><h2>History</h2><div class="hint" id="chartHint"></div></div>
         <div class="row">
           <div class="tabs" id="tabsMetric">
-            <button data-v="price" class="on">Price</button><button data-v="uo">Momentum</button><button data-v="rsi">RSI</button><button data-v="b50" id="tabBreadth">Breadth</button>
+            <button data-v="uo" class="on">Momentum</button><button data-v="rsi">RSI</button><button data-v="b50" id="tabBreadth">Breadth</button>
           </div>
           <div class="tabs" id="tabsRange">
             <button data-v="63">3M</button><button data-v="126" class="on">6M</button><button data-v="252">1Y</button><button data-v="0">All</button>
@@ -319,6 +324,7 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
         </div>
       </div>
       <div class="chartbox"><canvas id="chart"></canvas><div id="tip"></div></div>
+      <div class="leg" id="chartLeg"></div>
     </section>
 
     <div class="col">
@@ -407,7 +413,7 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
     </details>
   </div>
 
-  <footer>Screening aid only, not investment advice. Data is end-of-day, built after the close, and nothing here is live. <span id="verStamp" style="opacity:.6;white-space:nowrap">v1.2.1</span><br>© 2026 LAZLAB Creations. All Rights Reserved. · <a href="mailto:lazlab.io@gmail.com" style="color:inherit">lazlab.io@gmail.com</a></footer>
+  <footer>Screening aid only, not investment advice. Data is end-of-day, built after the close, and nothing here is live. <span id="verStamp" style="opacity:.6;white-space:nowrap">v1.3.0</span><br>© 2026 LAZLAB Creations. All Rights Reserved. · <a href="mailto:lazlab.io@gmail.com" style="color:inherit">lazlab.io@gmail.com</a></footer>
 </main>
 
 <div id="veil" onclick="closeDrawer()"></div>
@@ -499,11 +505,10 @@ footer{font-size:11px;color:var(--dim);padding:18px 0 30px;text-align:center}
     <div class="stk-h"><div><div class="stk-t" id="stkT"></div><div class="stk-s" id="stkS"></div></div><button class="x" id="stkX" onclick="closeStock()" aria-label="Close" title="Close">✕</button></div>
     <div class="stk-k" id="stkK"></div>
     <div class="stk-bar">
-      <div class="tabs" id="stkView"><button data-v="px" class="on">Price</button><button data-v="rsi">RSI</button></div>
       <div class="tabs" id="stkRange"><button data-v="63">3M</button><button data-v="126" class="on">6M</button></div>
     </div>
     <div class="stk-c"><canvas id="stkCv"></canvas><div id="stkTip"></div><div class="empty" id="stkMsg" style="display:none"></div></div>
-    <div class="stk-f"><span class="note" id="stkLeg" style="margin:0"></span><a id="stkLink" href="#" target="_blank" rel="noopener noreferrer">View on Yahoo Finance ›</a></div>
+    <div class="stk-f"><span class="leg" id="stkLeg" style="margin:0"></span><a id="stkLink" href="#" target="_blank" rel="noopener noreferrer">View on Yahoo Finance ›</a></div>
   </div>
 </div>
 <script>
@@ -820,7 +825,7 @@ const volWord = x => x >= 1.5 ? 'Heavy' : x >= 1.15 ? 'Above normal' : x <= 0.7 
 function renderInternals(){
   const tabOk = HIST().some(r => r.b50 != null);
   $('tabBreadth').style.display = tabOk ? '' : 'none';
-  if (!tabOk && cMetric === 'b50'){ cMetric = 'price'; setOn('tabsMetric', document.querySelector('#tabsMetric button[data-v="price"]')); }
+  if (!tabOk && cMetric === 'b50'){ cMetric = 'uo'; setOn('tabsMetric', document.querySelector('#tabsMetric button[data-v="uo"]')); }
   const D = internalsData(), st = ST(), m = META[S.active], w = WATCH(), el = $('intBody');
   const rows = [];
   const arrow = v => v > 0.5 ? '▲' : v < -0.5 ? '▼' : '●';
@@ -1075,61 +1080,133 @@ function logChanges(){
 }
 
 /* ================= chart ================= */
-let cMetric = 'price', cRange = 126, hoverI = null, geo = null;
+/* Price on top, one indicator underneath, shared dates and crosshair. Used by the index chart and the stock chart. */
+function signalStarts(rows, key, lo, hi, gap = 21){
+  const out = new Map(); let lastLo = -1e9, lastHi = -1e9;
+  rows.forEach((p, i) => { const v = p[key]; if (v == null) return;
+    if (v <= lo){ if (i - lastLo > gap) out.set(p.d, 'os'); lastLo = i; }
+    else if (v >= hi){ if (i - lastHi > gap) out.set(p.d, 'ob'); lastHi = i; } });
+  return out;
+}
+function niceTicks(lo, hi, n){
+  const raw = (hi - lo)/n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10)*mag, out = [];
+  for (let v = Math.ceil(lo/step)*step; v <= hi; v += step) out.push(v);
+  return {out, dp: step >= 1 && Number.isInteger(step) ? 0 : step >= .1 ? 1 : 2};
+}
+function drawStack(cv, o){
+  const box = cv.parentElement, dpr = window.devicePixelRatio || 1, W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return null;
+  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const pts = o.pts, L = 8, R = 50, T = 10, B = 20, gap = 22, pw = W-L-R;
+  const h1 = Math.round((H-T-B-gap)*.68), h2 = H-T-B-gap-h1, T2 = T+h1+gap;
+  const all = []; pts.forEach(p => o.lines.forEach(([k]) => { if (p[k] != null) all.push(p[k]); }));
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi-lo)*.09 || 1; lo -= pad; hi += pad;
+  const X = i => L + (i/(pts.length-1))*pw, Y = v => T + (1-(v-lo)/(hi-lo))*h1, Y2 = v => T2 + (1 - v/100)*h2;
+  const rule = (y, color, dash) => { g.setLineDash(dash || []); g.strokeStyle = color; g.lineWidth = 1; g.beginPath(); g.moveTo(L,y); g.lineTo(L+pw,y); g.stroke(); g.setLineDash([]); };
+  g.font = '10px ui-monospace,Menlo,monospace'; g.textBaseline = 'middle';
+  const ax = (t, y) => { g.textAlign = 'left'; g.fillStyle = '#5b6a82'; g.fillText(t, L+pw+6, y); };
+
+  const tk = niceTicks(lo, hi, 4);
+  tk.out.forEach(v => { rule(Y(v), 'rgba(42,56,80,.5)'); ax(v.toFixed(tk.dp), Y(v)); });
+
+  // month boundaries
+  const marks = []; pts.forEach((p, i) => { if (i && p.d.slice(0,7) !== pts[i-1].d.slice(0,7)) marks.push(i); });
+  const every = Math.max(1, Math.ceil(marks.length / Math.max(2, Math.floor(pw/52))));
+  marks.forEach((i, n) => { if (n % every) return; const x = X(i), [y, m] = pts[i].d.split('-');
+    g.strokeStyle = 'rgba(42,56,80,.35)'; g.beginPath(); g.moveTo(x,T); g.lineTo(x,T2+h2); g.stroke();
+    if (x > L+12 && x < L+pw-12){ g.textAlign = 'center'; g.fillStyle = '#5b6a82'; g.fillText(m === '01' ? y : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1], x, H-8); } });
+
+  const trace = (k, y) => { g.beginPath(); let on = false; pts.forEach((p, i) => { if (p[k] == null){ on = false; return; } if (!on){ g.moveTo(X(i), y(p[k])); on = true; } else g.lineTo(X(i), y(p[k])); }); };
+  const stroke = (k, y, color, w) => { trace(k, y); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); };
+
+  const grad = g.createLinearGradient(0,T,0,T+h1); grad.addColorStop(0,'rgba(129,140,248,.18)'); grad.addColorStop(1,'rgba(129,140,248,0)');
+  trace('c', Y); g.lineTo(X(pts.length-1), T+h1); g.lineTo(X(0), T+h1); g.closePath(); g.fillStyle = grad; g.fill();
+  if (o.peak && o.peak > lo && o.peak < hi) rule(Y(o.peak), 'rgba(251,113,133,.5)', [3,4]);
+  o.lines.slice().reverse().forEach(([k, color, w]) => stroke(k, Y, color, w));
+
+  // signal markers: triangle under the price for oversold, above it for overbought
+  pts.forEach((p, i) => { const s = o.signals.get(p.d); if (!s || p.c == null) return;
+    const up = s === 'os', x = X(i), y = Y(p.c) + (up ? 7 : -7), dy = up ? 8 : -8;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x-5, y+dy); g.lineTo(x+5, y+dy); g.closePath();
+    g.fillStyle = up ? '#34d399' : '#fb7185'; g.fill(); g.strokeStyle = '#0a0f19'; g.lineWidth = 1; g.stroke(); });
+
+  // last price tag
+  const last = pts[pts.length-1].c;
+  if (last != null){ rule(Y(last), 'rgba(232,237,245,.25)', [2,3]); g.fillStyle = '#e8edf5'; g.fillRect(L+pw+2, Y(last)-8, R-3, 16);
+    g.fillStyle = '#0a0f19'; g.textAlign = 'left'; g.font = 'bold 10px ui-monospace,Menlo,monospace'; g.fillText(last >= 1000 ? last.toFixed(0) : last.toFixed(2), L+pw+5, Y(last)+.5); g.font = '10px ui-monospace,Menlo,monospace'; }
+
+  // lower panel
+  const lw = o.lower;
+  g.fillStyle = 'rgba(52,211,153,.10)'; g.fillRect(L, Y2(lw.lo), pw, Y2(0)-Y2(lw.lo));
+  g.fillStyle = 'rgba(251,113,133,.10)'; g.fillRect(L, Y2(100), pw, Y2(lw.hi)-Y2(100));
+  [lw.lo, lw.hi].forEach(v => { rule(Y2(v), 'rgba(148,163,184,.35)', [4,4]); ax(v, Y2(v)); });
+  rule(Y2(50), 'rgba(42,56,80,.6)');
+  stroke(lw.key, Y2, '#818cf8', 1.6);
+  const vals = pts.filter(p => p[lw.key] != null);
+  g.textAlign = 'left'; g.fillStyle = '#8b9ab0';
+  g.fillText(vals.length ? `${lw.name} ${vals[vals.length-1][lw.key].toFixed(0)}${lw.unit||''}` : `${lw.name}: no data`, L+2, T2-9);
+
+  const i = o.hover;
+  if (i != null && pts[i]){ const p = pts[i], x = X(i);
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x,T); g.lineTo(x,T2+h2); g.stroke();
+    g.fillStyle = '#fff'; [[p.c, Y], [p[lw.key], Y2]].forEach(([v, y]) => { if (v != null){ g.beginPath(); g.arc(x, y(v), 3.5, 0, 7); g.fill(); } }); }
+  return {pts, X, L, pw, W};
+}
+function tipHTML(p, o){
+  const sig = o.signals.get(p.d);
+  return `<b>${fmtDate(p.d)}</b>` + o.lines.map(([k,,, n]) => p[k] != null ? `<br>${n} $${p[k].toFixed(2)}` : '').join('') +
+    (p[o.lower.key] != null ? `<br>${o.lower.name} ${p[o.lower.key].toFixed(1)}${o.lower.unit||''}` : '') +
+    (sig ? `<br><span class="c-${sig}">${sig === 'os' ? '▲ Oversold' : '▼ Overbought'} signal began</span>` : '');
+}
+function placeTip(tip, x, W){
+  tip.style.display = 'block';
+  const w = tip.offsetWidth; tip.style.left = Math.max(4, x + 12 + w > W ? x - w - 12 : x + 12) + 'px';
+}
+function legendHTML(o, src){
+  return o.lines.map(([, color,, n]) => `<span><i style="background:${color}"></i>${n}</span>`).join('') +
+    (o.peak ? '<span><i style="background:rgba(251,113,133,.7)"></i>52-week high</span>' : '') +
+    `<span><b class="c-os">▲</b>Oversold start (${src})</span><span><b class="c-ob">▼</b>Overbought start</span>`;
+}
+function rangeChange(pts){
+  const a = pts[0].c, b = pts[pts.length-1].c, v = (b/a - 1)*100;
+  return `<span class="${v >= 0 ? 'c-os' : 'c-ob'}">${sg(v,1)}</span>`;
+}
+function scrub(cv, geoFn, set){
+  const move = e => { const geo = geoFn(); if (!geo) return; const x = e.clientX - cv.getBoundingClientRect().left, n = geo.pts.length;
+    set(Math.max(0, Math.min(n-1, Math.round((x - geo.L)/geo.pw*(n-1))))); };
+  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move);
+  cv.addEventListener('pointerleave', () => set(null));
+}
+
+let cMetric = 'uo', cRange = 126, hoverI = null, geo = null;
 document.querySelectorAll('#tabsMetric button').forEach(b => b.onclick = () => { cMetric=b.dataset.v; setOn('tabsMetric',b); hoverI=null; drawChart(); });
 document.querySelectorAll('#tabsRange button').forEach(b => b.onclick = () => { cRange=+b.dataset.v; setOn('tabsRange',b); hoverI=null; drawChart(); });
 function setOn(id,btn){ document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===btn)); }
 function drawChart(){
-  const cv = $('chart'), box = cv.parentElement, dpr = window.devicePixelRatio||1;
-  const W = box.clientWidth, H = box.clientHeight; if (!W||!H) return;
-  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
-  const key = cMetric==='price'?'c':cMetric, st = ST();
-  let pts = HIST().filter(p => p[key] != null); if (cRange) pts = pts.slice(-cRange);
-  $('chartHint').textContent = pts.length ? `${pts.length} trading days · ${fmtDate(pts[0].d)} → ${fmtDate(pts[pts.length-1].d)}` : '';
+  const cv = $('chart'), box = cv.parentElement, st = ST();
+  const full = HIST().filter(p => p.c != null), pts = cRange ? full.slice(-cRange) : full;
   const old = box.querySelector('.empty'); if (old) old.remove();
   geo = null; $('tip').style.display='none';
   if (pts.length < 2){
+    cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+    $('chartHint').textContent = ''; $('chartLeg').innerHTML = '';
     const e = document.createElement('div'); e.className='empty';
     e.innerHTML = 'No history yet for this index.<br>It fills in automatically once the GitHub Action has run,<br>or import a price CSV under Update data.';
     box.appendChild(e); return;
   }
-  const L=44,R=12,T=10,B=22, pw=W-L-R, ph=H-T-B;
-  let lo,hi;
-  if (cMetric==='price'){
-    let a=[]; pts.forEach(p=>{a.push(p.c); if(p.s50!=null)a.push(p.s50); if(p.s200!=null)a.push(p.s200);});
-    lo=Math.min(...a); hi=Math.max(...a); const pad=(hi-lo)*.06||1; lo-=pad; hi+=pad;
-  } else { lo=0; hi=100; }
-  const X = i => L + (i/(pts.length-1))*pw, Y = v => T + (1-(v-lo)/(hi-lo))*ph;
-  if (cMetric!=='price'){
-    const zl = cMetric==='uo'?st.osTrig:cMetric==='b50'?st.brLow:st.rsiLow, zh = cMetric==='uo'?st.obTrig:cMetric==='b50'?st.brHigh:st.rsiHigh;
-    g.fillStyle='rgba(52,211,153,.10)'; g.fillRect(L,Y(zl),pw,Y(0)-Y(zl));
-    g.fillStyle='rgba(251,113,133,.10)'; g.fillRect(L,Y(100),pw,Y(zh)-Y(100));
-    g.setLineDash([4,4]); g.strokeStyle='rgba(148,163,184,.35)'; g.lineWidth=1;
-    [zl,zh,50].forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();});
-    g.setLineDash([]);
-  }
-  g.fillStyle='#5b6a82'; g.font='10px ui-monospace,Menlo,monospace'; g.textAlign='right'; g.strokeStyle='rgba(42,56,80,.5)'; g.lineWidth=1;
-  if (cMetric==='price'){ for(let k=0;k<=4;k++){ const v=lo+(hi-lo)*k/4; g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(L+pw,Y(v)); g.stroke(); g.fillText(v.toFixed(0),L-6,Y(v)+3);} }
-  else { [0,20,50,80,100].forEach(v=>g.fillText(v,L-6,Y(v)+3)); }
-  g.textAlign='center'; [0,Math.floor((pts.length-1)/2),pts.length-1].forEach(i=>g.fillText(pts[i].d.slice(2),Math.min(Math.max(X(i),L+22),W-R-22),H-6));
-  const line = (k,color,w) => { g.beginPath(); let started=false; pts.forEach((p,i)=>{ if(p[k]==null){started=false;return;} const x=X(i),y=Y(p[k]); if(!started){g.moveTo(x,y);started=true;} else g.lineTo(x,y); }); g.strokeStyle=color; g.lineWidth=w; g.stroke(); };
-  if (cMetric==='price'){ line('s200','#a78bfa',1.2); line('s50','#fbbf24',1.2); const pk = IX().peak; if(pk && pk>lo && pk<hi){ g.setLineDash([3,4]); g.strokeStyle='rgba(251,113,133,.5)'; g.beginPath(); g.moveTo(L,Y(pk)); g.lineTo(L+pw,Y(pk)); g.stroke(); g.setLineDash([]);} line('c','#e8edf5',1.8); }
-  else line(key,'#818cf8',1.8);
-  geo = {pts, X, Y, L, pw, key, W, H};
-  if (hoverI != null && pts[hoverI]){
-    const p = pts[hoverI], x = X(hoverI);
-    g.strokeStyle='rgba(255,255,255,.3)'; g.lineWidth=1; g.beginPath(); g.moveTo(x,T); g.lineTo(x,T+ph); g.stroke();
-    g.fillStyle='#fff'; g.beginPath(); g.arc(x,Y(p[key]),3.5,0,7); g.fill();
-    const tip = $('tip'); tip.style.display='block';
-    tip.innerHTML = `<b>${fmtDate(p.d)}</b><br>` + (cMetric==='price' ? `Close $${p.c.toFixed(2)}${p.s50!=null?`<br>50-day $${p.s50.toFixed(2)}`:''}${p.s200!=null?`<br>200-day $${p.s200.toFixed(2)}`:''}` : `${cMetric==='uo'?'Momentum':cMetric==='b50'?'Above 50-day':'RSI'} ${p[key].toFixed(1)}${cMetric==='b50'?'%':''}`);
-    tip.style.left = Math.min(x+12, W-130) + 'px'; tip.style.top = '8px';
-  }
+  $('chartHint').innerHTML = `${fmtDate(pts[0].d)} → ${fmtDate(pts[pts.length-1].d)} · ${rangeChange(pts)}`;
+  const lower = cMetric==='uo' ? {key:'uo', name:'Momentum', lo:st.osTrig, hi:st.obTrig}
+    : cMetric==='b50' ? {key:'b50', name:'Above 50-day', unit:'%', lo:st.brLow, hi:st.brHigh}
+    : {key:'rsi', name:'RSI', lo:st.rsiLow, hi:st.rsiHigh};
+  const o = {pts, lower, hover:hoverI, peak:IX().peak,
+    lines:[['c','#e8edf5',1.8,'Close'], ['s50','#fbbf24',1.2,'50-day'], ['s200','#a78bfa',1.2,'200-day']],
+    signals: signalStarts(full, 'uo', st.osTrig, st.obTrig)};
+  geo = drawStack(cv, o);
+  $('chartLeg').innerHTML = legendHTML(o, 'momentum');
+  if (geo && hoverI != null && pts[hoverI]){ $('tip').innerHTML = tipHTML(pts[hoverI], o); $('tip').style.top = '8px'; placeTip($('tip'), geo.X(hoverI), geo.W); }
 }
-$('chart').addEventListener('mousemove', e => {
-  if (!geo) return; const r = $('chart').getBoundingClientRect(), x = e.clientX - r.left;
-  const i = Math.round(((x-geo.L)/geo.pw)*(geo.pts.length-1)); hoverI = Math.max(0,Math.min(geo.pts.length-1,i)); drawChart();
-});
-$('chart').addEventListener('mouseleave', () => { hoverI=null; drawChart(); });
+scrub($('chart'), () => geo, i => { if (i !== hoverI){ hoverI = i; drawChart(); } });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz=setTimeout(drawChart,80); });
 
 /* ================= auto data ================= */
@@ -1347,7 +1424,7 @@ loadAuto().then(() => { logChanges(); renderAll(); });
 
 
 /* ================= stock chart sheet ================= */
-let STK = null, STK_P = null, stkSym = null, stkView = 'px', stkRange = 126, stkHover = null, stkGeo = null, stkSer = null, stkLast = null;
+let STK = null, STK_P = null, stkSym = null, stkRange = 126, stkHover = null, stkGeo = null, stkSer = null, stkLast = null;
 function loadStocks(){
   if (STK) return Promise.resolve(STK);
   if (STK_P) return STK_P;
@@ -1395,7 +1472,8 @@ function stkRender(){
   const px = STK && STK.px && STK.px[t];
   let c = null, price = null;
   if (px){
-    c = px.map(v => v == null ? null : v/100);
+    let end = px.length; while (end && px[end-1] == null) end--;   // a late download leaves the newest day blank
+    c = px.slice(0, end).map(v => v == null ? null : v/100);
     const s50 = stkSma(c, 50), rsi = stkRsi(c, 14);
     stkSer = c.map((v, i) => ({d: STK.dates[i], c: v, s50: s50[i], rsi: rsi[i]}));
     price = c[c.length-1];
@@ -1405,7 +1483,7 @@ function stkRender(){
   const chg = (a, b) => (a != null && b) ? (a/b - 1)*100 : null;
   const hi6 = c ? Math.max(...c.slice(-126).filter(v => v != null)) : null;
   const items = [
-    ['Last close', price == null ? '—' : '$' + price.toFixed(2), chg(price, at(1)) != null ? `<span class="${chg(price,at(1))>=0?'c-os':'c-ob'}" style="font-size:11px;font-weight:600"> ${sg(chg(price,at(1)),1)} last day</span>` : ''],
+    [c && c.length < STK.dates.length ? 'Close ' + fmtDate(STK.dates[c.length-1]).replace(/, \d{4}$/,'') : 'Last close', price == null ? '—' : '$' + price.toFixed(2), chg(price, at(1)) != null ? `<span class="${chg(price,at(1))>=0?'c-os':'c-ob'}" style="font-size:11px;font-weight:600"> ${sg(chg(price,at(1)),1)} last day</span>` : ''],
     ['Momentum', nn(w.uo, v => fx(v,0)), ''],
     ['RSI', nn(w.rsi, v => fx(v,0)), ''],
     ['Past 3 months', nn(chg(price, at(63)), v => sg(v,1)), ''],
@@ -1414,62 +1492,29 @@ function stkRender(){
   ];
   const cls = [ '', w.uo != null ? (w.uo <= st.osWatch ? 'c-os' : w.uo >= st.obWatch ? 'c-ob' : '') : '', w.rsi != null ? (w.rsi < st.rsiLow ? 'c-os' : w.rsi > st.rsiHigh ? 'c-ob' : '') : '', '', '', '' ];
   $('stkK').innerHTML = items.map((it, i) => `<div class="stk-n"><div class="l">${it[0]}</div><div class="v mono ${cls[i]}">${it[1]}${it[2]}</div></div>`).join('');
-  $('stkLeg').textContent = stkView === 'px' ? 'White: closing price · Amber: 50-day average' : `RSI: below ${st.rsiLow} is oversold, above ${st.rsiHigh} is overbought`;
   stkDraw();
 }
 function stkDraw(){
-  const cv = $('stkCv'), box = cv.parentElement, msg = $('stkMsg'), dpr = window.devicePixelRatio || 1;
-  const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
-  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const cv = $('stkCv'), box = cv.parentElement, msg = $('stkMsg'), st = ST();
   $('stkTip').style.display = 'none'; stkGeo = null;
-  if (!stkSer){
+  const pts = stkSer ? stkSer.slice(-stkRange).filter(p => p.c != null) : [];
+  if (pts.length < 2){
+    cv.getContext('2d').clearRect(0,0,cv.width,cv.height); $('stkLeg').innerHTML = '';
     msg.style.display = 'flex';
-    msg.innerHTML = STK_P && !STK ? 'Loading price history…' : 'Price history for this stock appears after the next automatic data update.';
+    msg.textContent = stkSer ? 'Not enough history for this view.' : STK_P && !STK ? 'Loading price history…' : 'Price history for this stock appears after the next automatic data update.';
     return;
   }
   msg.style.display = 'none';
-  const key = stkView === 'px' ? 'c' : 'rsi', st = ST();
-  const pts = stkSer.slice(-stkRange);
-  const have = pts.filter(p => p[key] != null); if (have.length < 2){ msg.style.display = 'flex'; msg.textContent = 'Not enough history for this view.'; return; }
-  const L = 44, R = 12, T = 12, B = 22, pw = W-L-R, ph = H-T-B;
-  let lo, hi;
-  if (stkView === 'px'){ const a = []; pts.forEach(p => { if (p.c != null) a.push(p.c); if (p.s50 != null) a.push(p.s50); }); lo = Math.min(...a); hi = Math.max(...a); const pad = (hi-lo)*.08 || 1; lo -= pad; hi += pad; }
-  else { lo = 0; hi = 100; }
-  const X = i => L + (i/(pts.length-1))*pw, Y = v => T + (1-(v-lo)/(hi-lo))*ph;
-  g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = '#5b6a82'; g.strokeStyle = 'rgba(42,56,80,.5)'; g.lineWidth = 1; g.textAlign = 'right';
-  if (stkView === 'px'){ for (let k = 0; k <= 4; k++){ const v = lo + (hi-lo)*k/4; g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(L+pw,Y(v)); g.stroke(); g.fillText(v >= 100 ? v.toFixed(0) : v.toFixed(1), L-6, Y(v)+3); } }
-  else {
-    g.fillStyle = 'rgba(52,211,153,.10)'; g.fillRect(L, Y(st.rsiLow), pw, Y(0)-Y(st.rsiLow));
-    g.fillStyle = 'rgba(251,113,133,.10)'; g.fillRect(L, Y(100), pw, Y(st.rsiHigh)-Y(100));
-    g.setLineDash([4,4]); g.strokeStyle = 'rgba(148,163,184,.35)'; [st.rsiLow, 50, st.rsiHigh].forEach(v => { g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(L+pw,Y(v)); g.stroke(); }); g.setLineDash([]);
-    g.fillStyle = '#5b6a82'; [0,st.rsiLow,50,st.rsiHigh,100].forEach(v => g.fillText(v, L-6, Y(v)+3));
-  }
-  g.fillStyle = '#5b6a82'; g.textAlign = 'center';
-  [0, Math.floor((pts.length-1)/2), pts.length-1].forEach(i => g.fillText(pts[i].d.slice(5), Math.min(Math.max(X(i), L+18), W-R-18), H-6));
-  const line = (k, color, w) => { g.beginPath(); let on = false; pts.forEach((p, i) => { if (p[k] == null){ on = false; return; } const x = X(i), y = Y(p[k]); if (!on){ g.moveTo(x,y); on = true; } else g.lineTo(x,y); }); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); };
-  if (stkView === 'px'){
-    const grad = g.createLinearGradient(0,T,0,T+ph); grad.addColorStop(0,'rgba(129,140,248,.16)'); grad.addColorStop(1,'rgba(129,140,248,0)');
-    g.beginPath(); let started = false, lx = 0; pts.forEach((p, i) => { if (p.c == null) return; const x = X(i), y = Y(p.c); if (!started){ g.moveTo(x,y); started = true; } else g.lineTo(x,y); lx = x; });
-    g.lineTo(lx, T+ph); g.lineTo(X(pts.findIndex(p => p.c != null)), T+ph); g.closePath(); g.fillStyle = grad; g.fill();
-    line('s50', '#fbbf24', 1.3); line('c', '#e8edf5', 1.8);
-  } else line('rsi', '#818cf8', 1.8);
-  stkGeo = {pts, X, Y, L, pw, T, ph, W, key};
-  if (stkHover != null && pts[stkHover] && pts[stkHover][key] != null){
-    const p = pts[stkHover], x = X(stkHover);
-    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x,T); g.lineTo(x,T+ph); g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, Y(p[key]), 3.5, 0, 7); g.fill();
-    const tip = $('stkTip'); tip.style.display = 'block';
-    tip.innerHTML = `<b>${fmtDate(p.d)}</b><br>` + (stkView === 'px' ? `Close $${p.c.toFixed(2)}${p.s50 != null ? `<br>50-day $${p.s50.toFixed(2)}` : ''}` : `RSI ${p.rsi.toFixed(1)}`);
-    tip.style.left = Math.min(x + 12, W - 120) + 'px';
-  }
+  const o = {pts, hover:stkHover, lower:{key:'rsi', name:'RSI', lo:st.rsiLow, hi:st.rsiHigh},
+    lines:[['c','#e8edf5',1.8,'Close'], ['s50','#fbbf24',1.3,'50-day']],
+    signals: signalStarts(stkSer.filter(p => p.c != null), 'rsi', st.rsiLow, st.rsiHigh)};
+  stkGeo = drawStack(cv, o);
+  $('stkLeg').innerHTML = legendHTML(o, 'RSI') + `<span>${stkRange === 63 ? '3M' : '6M'} ${rangeChange(pts)}</span>`;
+  if (stkGeo && stkHover != null && pts[stkHover]){ $('stkTip').innerHTML = tipHTML(pts[stkHover], o); placeTip($('stkTip'), stkGeo.X(stkHover), stkGeo.W); }
 }
 (function(){
   const cv = $('stkCv');
-  const move = e => { if (!stkGeo) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, n = stkGeo.pts.length;
-    const i = Math.max(0, Math.min(n-1, Math.round((x - stkGeo.L)/stkGeo.pw*(n-1)))); if (i !== stkHover){ stkHover = i; stkDraw(); } };
-  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move);
-  cv.addEventListener('pointerleave', () => { stkHover = null; if (stkSer) stkDraw(); });
-  $('stkView').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stkView = b.dataset.v; setOn('stkView', b); stkHover = null; stkRender(); });
+  scrub(cv, () => stkGeo, i => { if (i !== stkHover){ stkHover = i; stkDraw(); } });
   $('stkRange').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; stkRange = +b.dataset.v; setOn('stkRange', b); stkHover = null; stkDraw(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk').hidden) closeStock(); });
   document.addEventListener('click', e => { const el = e.target.closest('[data-stk]'); if (el && !e.target.closest('button.x')) openStock(el.dataset.stk); });

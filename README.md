@@ -21,7 +21,7 @@ Install the app from its page: **Add to Home Screen** on iPhone, or the install 
 - **Three sensitivity settings, not a pile of knobs.** Pullback (~8% drop), Correction (~13%) or Bear market (~25%). Pick one and every threshold follows.
 - **Several signals, one verdict.** Momentum score, RSI, market fear (VIX) and distance from the peak, with a confluence check that shows how many agree.
 - **Market internals.** Breadth (how many stocks are above their 50 and 200-day averages), new highs and lows, trading volume, and how long the signal has lasted.
-- **Tap any stock for its chart.** 3 or 6 months of closing prices, a 50-day average, RSI, hover or touch readout, and a link out to the stock's Yahoo Finance page.
+- **Tap any stock for its chart.** 3 or 6 months of closing prices with a 50-day average, RSI underneath, signal markers, hover or touch readout, and a link out to the stock's Yahoo Finance page.
 - **See what happened after past signals.** A plain-language look back at what followed earlier oversold and overbought readings, so you know how much weight to give today's.
 - **Your own pullback level.** Type a percentage and see where it sits against the market's history.
 - **Built to be glanced at.** Clean glass-style cards, easy to read on a phone or tablet, works offline with the last data it saw.
@@ -97,6 +97,12 @@ The sensitivity thresholds live in `PRESETS` near the top of the script in `app/
 - Without `data/market.json` the app falls back to manual entry (Update data menu).
 
 ## Changelog
+
+**v1.3.0**
+- Charts show price and an indicator together with one shared crosshair.
+- Markers show where oversold and overbought stretches began.
+- Legend, latest-price tag, round price levels, month labels and the range's % change.
+- A stock missing the newest close now shows its last available one.
 
 **v1.2.1**
 - The stock chart's Yahoo link now opens the stock's main quote page.
